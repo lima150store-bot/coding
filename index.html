@@ -109,7 +109,7 @@
                             <span class="px-2 py-1 bg-white rounded shadow text-slate-700 font-bold">화면 터치</span>
                         </div>
                         <div class="flex items-center gap-1 text-amber-600 font-bold">
-                            <span>✨ 2단 점프 가능!</span>
+                            <span>⬆️ 타이밍에 맞춰 1단 점프!</span>
                         </div>
                     </div>
 
@@ -163,7 +163,7 @@
         <div class="bg-slate-100 px-4 py-3 sm:px-6 flex justify-between items-center border-t border-slate-200">
             <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
                 <div class="text-xs sm:text-sm text-slate-500 font-medium">
-                    💡 <span class="hidden sm:inline">스페이스바(Space) 또는 위쪽 화살표(↑) / </span>화면을 터치하여 점프 (공중에서 한 번 더 누르면 2단 점프!)
+                    💡 <span class="hidden sm:inline">스페이스바(Space) 또는 위쪽 화살표(↑) / </span>화면을 터치하여 점프!
                 </div>
                 <span class="text-[11px] font-bold text-slate-400 bg-slate-200/70 px-2.5 py-0.5 rounded-full w-fit">
                     제작: 김태경
@@ -176,4 +176,43 @@
     </div>
 
     <script>
+// ... existing code ... -->
+        // 플레이어 객체 (학생)
+        const player = {
+            x: 80,
+            y: 0,
+            width: 44,
+            height: 64,
+            vy: 0,
+            jumpForce: -14.5,
+            gravity: 0.72,
+            isGrounded: true,
+            jumpCount: 0,
+            maxJumps: 1, // 1단 점프만 가능
+            runCycle: 0,
+            scaleX: 1,
+            scaleY: 1,
+            
+            reset() {
+                this.y = groundY - this.height;
+                this.vy = 0;
+                this.isGrounded = true;
+                this.jumpCount = 0;
+                this.scaleX = 1;
+                this.scaleY = 1;
+            },
+
+            jump() {
+                // 지면에 닿아 있을 때(1단 점프)만 점프 실행
+                if (this.isGrounded && this.jumpCount < this.maxJumps) {
+                    this.vy = this.jumpForce;
+                    this.isGrounded = false;
+                    this.jumpCount++;
+                    this.scaleX = 0.75;
+                    this.scaleY = 1.25;
+                    
+                    playJumpSound();
+                    createDustParticles(this.x + this.width / 2, this.y + this.height, 8);
+                }
+            },
 // ... existing code ... -->
