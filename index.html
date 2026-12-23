@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>급식실 대작전! (Lunch Rush)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 버튼 입체 효과 및 애니메이션 */
+        .game-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 6px 0 #d97706, 0 10px 20px rgba(217, 119, 6, 0.3);
+        }
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #d97706, 0 4px 10px rgba(217, 119, 6, 0.3);
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: float 2.5s ease-in-out infinite;
+        }
+        @keyframes pulse-fast {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .animate-pulse-fast {
+            animation: pulse-fast 1s infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 flex flex-col items-center justify-center min-h-screen p-2 sm:p-4">
+
+    <!-- 메인 게임 컨테이너 -->
+    <div class="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl overflow-hidden border-4 border-amber-400 flex flex-col">
+        
+        <!-- 상단 HUD (점수, 최고기록, 속도, 사운드 토글) -->
+        <div class="bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 px-4 py-3 sm:px-6 sm:py-4 flex justify-between items-center text-white shadow-md z-10">
+            <div class="flex items-center space-x-2 sm:space-x-3">
+                <span class="text-2xl sm:text-3xl filter drop-shadow">🍱</span>
+                <div>
+                    <h1 class="font-jua text-xl sm:text-2xl tracking-wide drop-shadow-sm">급식실 대작전!</h1>
+                    <p class="text-[10px] sm:text-xs font-bold text-amber-100">오늘 메뉴: 돈까스 & 제육볶음</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-3 sm:space-x-6">
+                <!-- 현재 속도 배율 -->
+                <div class="hidden sm:flex flex-col items-end">
+                    <span class="text-[10px] uppercase font-bold text-amber-100">SPEED</span>
+                    <span id="speedDisplay" class="font-jua text-lg text-yellow-100">1.0x</span>
+                </div>
+                <!-- 최고 점수 -->
+                <div class="flex flex-col items-end">
+                    <span class="text-[10px] uppercase font-bold text-amber-100">BEST</span>
+                    <span id="highScoreDisplay" class="font-jua text-lg sm:text-xl text-white">0m</span>
+                </div>
+                <!-- 현재 점수 -->
+                <div class="bg-black/20 backdrop-blur-sm px-3 py-1 sm:px-4 sm:py-1.5 rounded-2xl flex flex-col items-end border border-white/20">
+                    <span class="text-[10px] uppercase font-bold text-amber-200">DISTANCE</span>
+                    <span id="scoreDisplay" class="font-jua text-xl sm:text-2xl text-yellow-300">0m</span>
+                </div>
+                <!-- 사운드 버튼 -->
+                <button id="soundToggleBtn" class="p-2 bg-white/20 hover:bg-white/30 rounded-full transition active:scale-90" title="소리 켜기/끄기">
+                    <svg id="soundOnIcon" class="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    </svg>
+                    <svg id="soundOffIcon" class="w-5 h-5 sm:w-6 sm:h-6 text-white hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- 캔버스 영역 -->
+        <div id="canvasContainer" class="relative w-full h-[360px] sm:h-[440px] bg-amber-50 overflow-hidden cursor-pointer">
+            <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+            <!-- 시작 화면 오버레이 -->
+            <div id="startOverlay" class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center z-20 transition-opacity duration-300">
+                <div class="bg-white/95 p-6 sm:p-8 rounded-3xl shadow-2xl max-w-md w-full border-4 border-amber-400 animate-float">
+                    <div class="inline-block bg-amber-100 text-amber-700 font-bold text-xs px-3 py-1 rounded-full mb-2">
+                        🔔 4교시 종료 종이 울렸다!
+                    </div>
+                    <h2 class="font-jua text-3xl sm:text-4xl text-slate-800 mb-2">급식실로 전력질주!</h2>
+                    <p class="text-slate-600 text-sm sm:text-base mb-6 leading-relaxed">
+                        복도에 널브러진 <span class="font-bold text-indigo-600">책가방</span>과 <span class="font-bold text-amber-700">의자</span>를 뛰어넘어<br>
+                        1등으로 급식실에 도착하세요!
+                    </p>
+                    
+                    <div class="flex justify-center gap-4 mb-6 text-xs text-slate-500 bg-slate-100 p-3 rounded-2xl">
+                        <div class="flex items-center gap-1.5">
+                            <kbd class="px-2 py-1 bg-white rounded shadow text-slate-700 font-bold">SPACE</kbd>
+                            <span>또는</span>
+                            <span class="px-2 py-1 bg-white rounded shadow text-slate-700 font-bold">화면 터치</span>
+                        </div>
+                        <div class="flex items-center gap-1 text-amber-600 font-bold">
+                            <span>✨ 2단 점프 가능!</span>
+                        </div>
+                    </div>
+
+                    <button id="startBtn" class="game-btn w-full py-4 bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-jua text-2xl rounded-2xl tracking-wider">
+                        달리기 시작! 🏃‍♂️💨
+                    </button>
+                    <p class="mt-4 text-xs text-slate-400 font-medium">Created by <span class="text-slate-600 font-bold">김태경</span></p>
+                </div>
+            </div>
+
+            <!-- 게임 오버 오버레이 -->
+            <div id="gameOverOverlay" class="hidden absolute inset-0 bg-slate-900/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20">
+                <div class="bg-white p-6 sm:p-8 rounded-3xl shadow-2xl max-w-md w-full border-4 border-rose-500 transform transition-all scale-100">
+                    <div class="text-5xl mb-2">💥😭</div>
+                    <h2 class="font-jua text-3xl sm:text-4xl text-rose-600 mb-1">아이쿠, 걸려 넘어졌다!</h2>
+                    <p id="deathReason" class="text-slate-500 text-sm mb-5">책가방에 걸려 꽈당 넘어졌습니다.</p>
+                    
+                    <div class="grid grid-cols-2 gap-3 mb-6">
+                        <div class="bg-amber-50 p-3 rounded-2xl border border-amber-200">
+                            <div class="text-xs text-amber-700 font-bold">달린 거리</div>
+                            <div id="finalScore" class="font-jua text-2xl sm:text-3xl text-slate-800">0m</div>
+                        </div>
+                        <div class="bg-indigo-50 p-3 rounded-2xl border border-indigo-200">
+                            <div class="text-xs text-indigo-700 font-bold">최고 기록</div>
+                            <div id="finalHighScore" class="font-jua text-2xl sm:text-3xl text-indigo-600">0m</div>
+                        </div>
+                    </div>
+
+                    <div id="newRecordBadge" class="hidden mb-4 py-1.5 px-4 bg-gradient-to-r from-yellow-400 to-amber-500 text-white font-bold text-sm rounded-full shadow animate-pulse-fast">
+                        🎉 신기록 달성! 친구들에게 자랑해보세요! 🎉
+                    </div>
+
+                    <div class="flex gap-3">
+                        <button id="shareBtn" class="flex-1 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-jua text-lg rounded-2xl transition active:scale-95 border-2 border-slate-300">
+                            기록 복사 📋
+                        </button>
+                        <button id="restartBtn" class="game-btn flex-[2] py-3.5 bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-jua text-xl rounded-2xl">
+                            다시 뛰기! 🔄
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 토스트 알림 (기록 복사 등) -->
+            <div id="toastMsg" class="hidden absolute bottom-6 left-1/2 transform -translate-x-1/2 bg-slate-800/90 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg z-30 transition-opacity">
+                클립보드에 기록이 복사되었습니다!
+            </div>
+        </div>
+
+        <!-- 하단 컨트롤 바 (모바일/데스크톱 편의성) -->
+        <div class="bg-slate-100 px-4 py-3 sm:px-6 flex justify-between items-center border-t border-slate-200">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+                <div class="text-xs sm:text-sm text-slate-500 font-medium">
+                    💡 <span class="hidden sm:inline">스페이스바(Space) 또는 위쪽 화살표(↑) / </span>화면을 터치하여 점프 (공중에서 한 번 더 누르면 2단 점프!)
+                </div>
+                <span class="text-[11px] font-bold text-slate-400 bg-slate-200/70 px-2.5 py-0.5 rounded-full w-fit">
+                    제작: 김태경
+                </span>
+            </div>
+            <button id="mobileJumpBtn" class="px-5 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-jua rounded-xl shadow text-sm sm:text-base transition active:scale-95">
+                JUMP! ⬆️
+            </button>
+        </div>
+    </div>
+
+    <script>
+// ... existing code ... -->
